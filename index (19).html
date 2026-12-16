@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minhas casas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#16211b;--mute:#52605a;--line:#cfd9d3;--ok:#0f6b3a;--okbg:#dcf2e5;--late:#a8190f;--latebg:#fde4e1;--pend:#7a5600;--pendbg:#fdf0c9;--btn:#1b4f8f;--btnink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#101914;--card:#18251e;--ink:#eef4f0;--mute:#a9b8b0;--line:#2b3d33;--ok:#7be0a6;--okbg:#17402a;--late:#ff9a90;--latebg:#451f1c;--pend:#f2cb68;--pendbg:#3b3113;--btn:#7fb3f0;--btnink:#0b1620}}
+html{font-size:20px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2rem;margin:0 0 14px}
+button,a.btn{font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--btn);background:transparent;color:var(--btn);border-radius:12px;padding:12px 18px;min-height:52px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button.main{background:var(--btn);color:var(--btnink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid var(--pend);outline-offset:2px}
+.nav{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+#mes{flex:1;text-align:center;font-size:1.3rem;font-weight:700;text-transform:capitalize}
+#resumo{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px;font-size:1.05rem}
+#resumo p{margin:2px 0} #resumo b{font-size:1.2rem}
+.casa{background:var(--card);border:2px solid var(--line);border-left-width:12px;border-radius:14px;padding:16px;margin-bottom:16px}
+.casa.pago{border-left-color:var(--ok)} .casa.atrasado{border-left-color:var(--late)} .casa.pendente{border-left-color:var(--pend)} .casa.vaga{border-style:dashed;border-left-width:2px}
+.casa h2{font-size:1.4rem;margin:0}
+.quem{color:var(--mute);margin:2px 0 10px}
+.estado{display:inline-block;font-weight:700;font-size:1.15rem;border-radius:10px;padding:6px 12px;margin-bottom:12px}
+.pago .estado{background:var(--okbg);color:var(--ok)} .atrasado .estado{background:var(--latebg);color:var(--late)} .pendente .estado{background:var(--pendbg);color:var(--pend)}
+.btns{display:flex;flex-wrap:wrap;gap:10px} .btns>*{flex:1 1 200px}
+.mais{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+.mais button{font-size:.85rem;min-height:44px;border-color:var(--line);color:var(--mute)}
+label{display:block;font-weight:700;margin:12px 0 4px}
+label small{font-weight:400;color:var(--mute)}
+input{font:inherit;width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.nota{color:var(--mute);font-size:.85rem;margin-top:24px}
+#login{max-width:420px;margin:40px auto;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:20px}
+#erro{color:var(--late);font-weight:700;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Minhas casas</h1>
+
+<form id="login" hidden>
+  <h2 style="margin:0 0 6px">Entrar</h2>
+  <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+  <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+  <div class="btns" style="margin-top:16px"><button class="main" type="submit">Entrar</button></div>
+  <div id="erro"></div>
+</form>
+
+<div id="app" hidden>
+  <div class="nav">
+    <button id="prev" aria-label="Mês anterior">&#9664; Antes</button>
+    <div id="mes"></div>
+    <button id="next" aria-label="Próximo mês">Depois &#9654;</button>
+  </div>
+  <div id="resumo"></div>
+  <div id="casas"></div>
+  <p class="nota" id="sync"></p>
+  <button id="sair" style="min-height:44px;font-size:.85rem">Sair</button>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+// ===== COLE AQUI os dados do seu projeto Supabase (Project Settings > API) =====
+var SUPABASE_URL="COLE_AQUI_A_PROJECT_URL";
+var SUPABASE_KEY="COLE_AQUI_A_ANON_PUBLIC_KEY";
+// ================================================================================
+
+if(SUPABASE_URL.indexOf("https://")!==0||!window.supabase){
+  var m=document.createElement("p");m.style.fontWeight="700";
+  m.textContent=window.supabase?"Falta colar a Project URL e a chave anon public do Supabase no começo do script do arquivo index.html.":"Não consegui carregar o Supabase. Verifique a internet ou abra a página pelo link do GitHub Pages.";
+  document.querySelector("main").appendChild(m);return;
+}
+var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+var S={h:[]},edit=-1,arm=-1,chain=Promise.resolve();
+for(var n=1;n<=4;n++)S.h.push({nome:"Casa "+n,inq:"",tel:"",valor:0,dia:10,pagos:{}});
+var now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+var cur=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+var $=function(i){return document.getElementById(i)};
+var brl=new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"});
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function setSync(t){$("sync").textContent=t}
+function shift(m,k){var a=m.split("-").map(Number),d=new Date(a[0],a[1]-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+function mesNome(){var a=cur.split("-").map(Number);return new Date(a[0],a[1]-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}
+function due(dia){var a=cur.split("-").map(Number),last=new Date(a[0],a[1],0).getDate();return new Date(a[0],a[1]-1,Math.min(dia,last))}
+function st(h){
+  if(h.pagos[cur])return{k:"pago",t:"PAGO ✓"};
+  var d=due(h.dia),diff=Math.round((today-d)/864e5);
+  if(diff>0)return{k:"atrasado",t:"ATRASADO há "+diff+(diff===1?" dia":" dias")};
+  if(diff===0)return{k:"pendente",t:"VENCE HOJE"};
+  return{k:"pendente",t:"Falta receber – vence dia "+d.getDate()};
+}
+function zap(h){
+  var t=(h.tel||"").replace(/\D/g,"");if(!t)return"";
+  if(t.length<=11)t="55"+t;
+  var msg="Olá, "+h.inq+"! Passando para lembrar do aluguel de "+mesNome()+", no valor de "+brl.format(h.valor)+". Obrigado!";
+  return'<a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+t+'?text='+encodeURIComponent(msg)+'">Avisar no WhatsApp</a>';
+}
+function form(h,i){
+  return'<form data-i="'+i+'"><h2>'+esc(h.nome)+'</h2>'+
+  '<label>Nome da casa <small>(ex.: Casa da Rua A)</small><input name="nome" required value="'+esc(h.nome)+'"></label>'+
+  '<label>Nome do inquilino<input name="inq" required value="'+esc(h.inq)+'"></label>'+
+  '<label>WhatsApp com DDD <small>(pode deixar vazio)</small><input name="tel" inputmode="tel" value="'+esc(h.tel)+'"></label>'+
+  '<label>Valor do aluguel (R$)<input name="valor" type="number" inputmode="decimal" min="1" step="0.01" required value="'+(h.valor||"")+'"></label>'+
+  '<label>Dia do mês em que ele paga <small>(de 1 a 31)</small><input name="dia" type="number" inputmode="numeric" min="1" max="31" required value="'+h.dia+'"></label>'+
+  '<div class="btns" style="margin-top:16px"><button class="main" type="submit">Salvar</button><button type="button" data-a="cancel">Cancelar</button></div></form>';
+}
+function render(){
+  $("mes").textContent=mesNome();
+  var rec=0,falta=0,atr=0,vagas=0;
+  S.h.forEach(function(h){
+    if(!h.inq){vagas++;return;}
+    var s=st(h);
+    if(s.k==="pago")rec+=h.valor;else if(s.k==="atrasado")atr+=h.valor;else falta+=h.valor;
+  });
+  $("resumo").innerHTML='<p>Já recebido: <b>'+brl.format(rec)+'</b></p><p>Falta receber: <b>'+brl.format(falta+atr)+'</b></p>'+(atr?'<p style="color:var(--late)">Em atraso: <b>'+brl.format(atr)+'</b></p>':'')+(vagas?'<p>Casas vagas: '+vagas+'</p>':'');
+  $("casas").innerHTML=S.h.map(function(h,i){
+    if(edit===i)return'<div class="casa vaga">'+form(h,i)+'</div>';
+    if(!h.inq)return'<div class="casa vaga"><h2>'+esc(h.nome)+'</h2><p class="quem">Casa vaga, sem inquilino.</p><div class="btns"><button class="main" data-a="edit" data-i="'+i+'">Colocar inquilino</button></div></div>';
+    var s=st(h);
+    var main=s.k==="pago"?'<button data-a="pay" data-i="'+i+'">Desfazer (não recebi)</button>':'<button class="main" data-a="pay" data-i="'+i+'">Recebi o aluguel</button>';
+    return'<div class="casa '+s.k+'"><h2>'+esc(h.nome)+'</h2><p class="quem">'+esc(h.inq)+' · '+brl.format(h.valor)+' por mês</p>'+
+    '<span class="estado">'+s.t+'</span><div class="btns">'+main+(s.k!=="pago"?zap(h):"")+'</div>'+
+    '<div class="mais"><button data-a="edit" data-i="'+i+'">Mudar dados</button><button data-a="vaga" data-i="'+i+'">'+(arm===i?"Toque de novo para confirmar":"A casa ficou vaga")+'</button></div></div>';
+  }).join("");
+}
+
+// ----- banco de dados -----
+function carregar(){
+  return sb.from("casas").select("*").order("id").then(function(r){
+    if(r.error){setSync("Não consegui ler os dados. Verifique a internet e tente de novo.");return;}
+    r.data.forEach(function(x){
+      if(x.id<1||x.id>4)return;
+      S.h[x.id-1]={nome:x.nome||"Casa "+x.id,inq:x.inq||"",tel:x.tel||"",valor:Number(x.valor)||0,dia:x.dia||10,pagos:x.pagos||{}};
+    });
+    setSync("Dados salvos no banco de dados ✓ Aparecem em todos os celulares.");
+    if(edit===-1)render();
+  });
+}
+function salvar(i){
+  var h=S.h[i],row={nome:h.nome,inq:h.inq,tel:h.tel,valor:h.valor,dia:h.dia,pagos:h.pagos};
+  setSync("Salvando…");
+  chain=chain.then(function(){return sb.from("casas").update(row).eq("id",i+1);}).then(function(r){
+    setSync(r.error?"Não consegui salvar. Verifique a internet e tente de novo.":"Salvo ✓");
+  });
+}
+
+// ----- ações -----
+$("prev").onclick=function(){cur=shift(cur,-1);render()};
+$("next").onclick=function(){cur=shift(cur,1);render()};
+$("casas").onclick=function(e){
+  var b=e.target.closest("button");if(!b||!b.dataset.a)return;
+  var a=b.dataset.a,i=+b.dataset.i;
+  if(a==="pay"){var p=S.h[i].pagos;if(p[cur])delete p[cur];else p[cur]=1;salvar(i);}
+  else if(a==="edit"){edit=i;arm=-1;}
+  else if(a==="cancel"){edit=-1;}
+  else if(a==="vaga"){if(arm===i){var h=S.h[i];h.inq="";h.tel="";h.valor=0;h.pagos={};arm=-1;salvar(i);}else arm=i;}
+  render();
+};
+$("casas").onsubmit=function(e){
+  e.preventDefault();var f=e.target,i=+f.dataset.i,h=S.h[i],g=function(k){return f.elements[k].value.trim()};
+  h.nome=g("nome");
+  if(h.inq!==g("inq"))h.pagos={};
+  h.inq=g("inq");h.tel=g("tel");h.valor=parseFloat(g("valor"))||0;h.dia=Math.min(31,Math.max(1,parseInt(g("dia"),10)||10));
+  salvar(i);edit=-1;render();
+};
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&edit===-1&&!$("app").hidden)carregar();});
+
+// ----- login -----
+function mostrar(logado){$("login").hidden=logado;$("app").hidden=!logado;if(logado){render();carregar();}}
+$("login").onsubmit=function(e){
+  e.preventDefault();var f=e.target;$("erro").textContent="";
+  sb.auth.signInWithPassword({email:f.elements.email.value.trim(),password:f.elements.senha.value}).then(function(r){
+    if(r.error){$("erro").textContent="E-mail ou senha incorretos.";return;}
+    f.reset();mostrar(true);
+  });
+};
+$("sair").onclick=function(){sb.auth.signOut().then(function(){mostrar(false)});};
+sb.auth.getSession().then(function(r){mostrar(!!(r.data&&r.data.session));});
+})();
+</script>
+</body>
+</html>
